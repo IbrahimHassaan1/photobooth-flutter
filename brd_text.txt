@@ -1,0 +1,394 @@
+﻿PHOTO BOOTH | BRD v1.0
+Canon EOS 80D + USB Webcam  Page 1
+ Business Requirements Document
+ Cross-Platform Photo Booth Application
+Version 1.0 | 27 October 2026
+Product
+Cross-platform desktop photo booth
+Primary DSLR
+Canon EOS 80D via Canon EDSDK / official camera SDK
+Secondary camera path
+USB webcams via OpenCV or native OS capture APIs
+Proposed stack
+Flutter + Dart + native C++ camera bridge
+
+
+PHOTO BOOTH | BRD v1.0
+Canon EOS 80D + USB Webcam  Page 2
+1. Document Purpose
+This Business Requirements Document (BRD) defines the business goals, scope, functional requirements, quality requirements,
+architecture constraints, acceptance criteria, risks, and delivery phases for a cross-platform desktop photo booth application.
+The product will support two camera paths from the start: Canon EOS 80D DSLR connected by USB through Canon's supported SDK,
+and standard USB webcams through a separate camera adapter. Both will be exposed to the application through a shared camera
+interface.
+2. Business Problem and Opportunity
+Photo booth operators need a simple desktop application that can connect to different camera hardware, guide guests through a
+repeatable capture experience, produce branded photo outputs, and save sessions reliably. Camera-specific logic should not be
+spread across the user interface, as this increases maintenance cost and makes it harder to add hardware.
+The opportunity is to create a reusable photo booth platform with a consistent workflow regardless of whether the operator uses a
+DSLR for higher-quality stills or a webcam for a lower-cost setup.
+3. Product Vision and Objectives
+  Provide a reliable, touch-friendly photo booth experience on Windows, macOS, and Linux desktop platforms.
+  Support Canon EOS 80D DSLR control and USB webcam capture through separate interchangeable adapters.
+  Deliver a working first milestone with device selection, connection state, preview, capture, and clear error handling.
+  Keep photos local by default and make export, printing, and sharing explicit user actions.
+  Use a modular architecture so future camera models and photo booth features can be added without rewriting the core workflow.
+ 
+4. Stakeholders and User Roles
+ Role
+Needs / Responsibilities
+Operator / Event staff
+Select a camera, start sessions, retake photos, complete a session, print or export outputs.
+Administrator
+Configure camera preferences, save locations, templates, print settings, and retention.
+Guest / Participant
+Follow the countdown, pose, review the result, and approve or retake where enabled.
+Developer / Maintainer
+Maintain adapters, SDK integration, diagnostics, packaging, and automated tests.
+5. Scope
+5.1 In scope
+  Cross-platform desktop application built with Flutter and Dart.
+  Native C++ camera bridge for hardware-specific functions, with a stable C-compatible boundary where appropriate.
+  Canon EOS 80D USB connection, device discovery, session management, remote still capture, and image transfer, subject to verified
+ SDK compatibility.
+ USB webcam device discovery, preview, and still-image capture through OpenCV or platform-native capture APIs.
+  Shared camera status and capability models, connection/disconnection handling, and recoverable error reporting.
+  Photo booth countdown, single capture, multi-shot session, review/retake, local photo saving, basic photo strip/template output.
+  Local metadata store, configurable photo directory, logging, and basic diagnostics.
+ 
+5.2 Out of scope for the initial MVP
+  Cloud accounts, cloud galleries, or mandatory online storage.
+  AI background removal, face beautification, generative effects, or other advanced AI features.
+  Payment processing, booking management, remote fleet management, or multi-station synchronization.
+  Guaranteed support for every Canon EOS model or every webcam.
+  Production-ready printer support for every printer model; printing is a later phase and requires device-specific validation.
+ 
+
+PHOTO BOOTH | BRD v1.0
+Canon EOS 80D + USB Webcam  Page 3
+6. Assumptions and Constraints
+  The first hardware validation target is a Canon EOS 80D connected over USB; the operator has a compatible cable, a working camera,
+ and permission to install required software.
+ Canon SDK packages, headers, binaries, and documentation will be obtained from Canon's official developer resources. Their license
+ and redistribution conditions must be reviewed before packaging.
+ Canon support is model-, SDK-release-, operating-system-, and feature-dependent. Remote capture and live view must be tested
+ rather than inferred from device detection alone.
+ Webcam APIs differ across operating systems; device enumeration, permissions, supported resolutions, and behavior can vary by
+ driver.
+ Cross-platform means separate builds and hardware validation on Windows, macOS, and Linux. A successful Windows build does not
+ prove the other builds work.
+ Real hardware is required for final camera integration acceptance; mocks are only for UI and workflow development.
+ 
+7. Proposed Solution and Architecture
+The Flutter UI calls a Camera Manager, which depends on a shared CameraAdapter contract. The webcam and Canon
+implementations live behind separate adapters. The native bridge owns vendor SDK calls, native callbacks, and native resource
+lifetime. The shared photo pipeline receives a normalized CapturedPhoto result and handles saving, metadata, templates, and output.
+Layer
+Responsibilities
+Flutter UI
+Kiosk flow, camera selector, preview surface, countdown, review/retake, gallery, settings, status messages.
+Application / Camera
+Manager
+Adapter selection, state machine, operation serialization, timeouts, cancellation, error normalization.
+Shared camera contract
+Device list, capabilities, connection state, preview stream, capture result, disconnect.
+Webcam adapter
+OpenCV or native OS camera APIs; enumerate devices, deliver bounded preview frames, capture and save images.
+Canon EOS adapter
+Canon EDSDK integration; initialize SDK, enumerate camera, open/close session, trigger capture, receive image and
+SDK events.
+Native C++ bridge
+Stable C ABI or Flutter platform plugin; isolate SDK types, marshal callbacks, manage memory and native resources.
+Storage and photo
+pipeline
+SQLite metadata, filesystem images, template rendering, photo strips, export and later print queue.
+
+
+PHOTO BOOTH | BRD v1.0
+Canon EOS 80D + USB Webcam  Page 4
+8. Functional Requirements
+ ID
+Requirement
+Priority
+FR-01
+The application shall let the operator choose the Canon EOS adapter or webcam adapter.
+Must
+FR-02
+The application shall enumerate available devices and display device name and connection state.
+Must
+FR-03
+The application shall connect to and disconnect from a selected device without restarting the app.
+Must
+FR-04
+The application shall display a live preview when the selected device and driver support preview.
+Must
+FR-05
+The application shall trigger a still capture and receive a photo result from the adapter.
+Must
+FR-06
+For Canon EOS 80D, the adapter shall use the supported Canon SDK to request remote capture and retrieve
+the resulting image.
+Must
+FR-07
+For webcams, the adapter shall capture a frame or still image through the selected backend.
+Must
+FR-08
+The application shall show a configurable countdown before capture.
+Must
+FR-09
+The application shall support a session of configurable shot count and allow review/retake before finalizing.
+Should
+FR-10
+The application shall save accepted images to a configurable local folder and record metadata.
+Must
+FR-11
+The application shall normalize adapter errors into user-readable messages and offer retry when safe.
+Must
+FR-12
+The application shall handle camera removal, failed capture, timeout, and reconnect scenarios.
+Must
+FR-13
+The application shall render a basic branded photo strip or template from accepted photos.
+Should
+FR-14
+The application shall provide an operator settings screen for camera choice, countdown, shot count, and save
+location.
+Must
+FR-15
+The application shall log diagnostic events without storing unnecessary personal information.
+Must
+FR-16
+The application shall provide print/export integration as a later deliverable.
+Could
+9. Non-Functional Requirements
+ ID
+Requirement
+NFR-01 Performance
+Camera operations must not block the Flutter UI thread. Preview buffers must be bounded and stale frames may be
+dropped rather than accumulating.
+NFR-02 Reliability
+Connect, capture, disconnect, and reconnect should be repeatable without requiring a process restart in normal
+supported scenarios.
+NFR-03 Resource safety
+Native SDK sessions, callbacks, frame buffers, and device handles must be released on success, failure,
+cancellation, and app shutdown.
+NFR-04 Portability
+Keep shared business logic in Dart and isolate platform/vendor-specific code behind adapters.
+NFR-05 Security and
+privacy
+Store photos locally by default; sharing or uploading must be explicit and visible to the operator.
+NFR-06 Maintainability
+Use typed camera models, centralized error mapping, documented native interfaces, and unit tests with mock
+adapters.
+NFR-07 Accessibility
+Provide readable status text, keyboard navigation, clear focus indicators, and touch-friendly controls.
+NFR-08 Observability
+Record timestamps and operation outcomes for discovery, connect, preview, capture, save, and disconnect.
+10. User Workflow
+  Operator launches the app and selects Canon EOS 80D or USB webcam.
+  Application enumerates devices and shows available compatible hardware.
+  Operator connects the selected device; application displays readiness and any capability limitations.
+  Application starts preview where supported and shows a countdown when the operator starts a booth session.
+  Application triggers capture, receives the resulting image, saves it, and presents a review screen.
+ 
+
+PHOTO BOOTH | BRD v1.0
+Canon EOS 80D + USB Webcam  Page 5
+ Guest/operator accepts the image or retakes it, within configured session rules.
+  After the required shots are captured, the application composes the selected template/photo strip and saves the final output.
+  Operator can open the local session gallery, export images, and safely disconnect the camera.
+ 
+11. Camera State Model
+The camera manager shall implement explicit states: Disconnected, Connecting, Ready, Previewing, Capturing, Processing, and
+Error. Operations that are invalid for the current state shall be disabled or rejected with a clear message. State transitions must be
+driven by actual adapter results rather than optimistic UI assumptions.
+12. Hardware and SDK Requirements
+12.1 Canon EOS 80D
+  Use Canon's official EDSDK / Camera API Package resources and confirm that the exact SDK release lists the EOS 80D as supported.
+  Use USB tethered control for the initial Canon adapter; do not assume Canon EOS Webcam Utility provides the same capabilities as
+ direct EDSDK still capture.
+ Implement SDK initialization, camera enumeration, session lifecycle, event handling, remote capture, image transfer, and deterministic
+ cleanup.
+ Treat live view, camera settings control, and any advanced feature as capability-gated and verify them on the physical EOS 80D.
+  Do not include Canon SDK binaries in a public repository unless Canon's terms explicitly permit redistribution.
+ 
+12.2 USB webcam
+  Choose OpenCV or platform-native APIs for the first supported operating system, then port and validate the backend per OS.
+  Support device selection, preview, capture, resolution negotiation where available, and device removal handling.
+  Do not promise full-resolution still capture from a webcam unless the selected device/API supports it.
+ 
+13. Acceptance Criteria
+ ID
+Acceptance test
+AC-01
+App launches on the chosen development OS and presents the camera selection UI.
+AC-02
+With mock adapters, connect/capture/disconnect workflows work and errors are visible.
+AC-03
+With a physical USB webcam, the app discovers the device, previews frames, captures an image, and saves a valid
+file.
+AC-04
+With a physical Canon EOS 80D and supported SDK, the app detects the camera, opens/closes a session, triggers
+capture, transfers an image, and saves a valid file.
+AC-05
+The saved image can be opened independently and its dimensions and file format are recorded correctly.
+AC-06
+Unplugging a camera during preview or capture results in a recoverable error and no permanent UI hang.
+AC-07
+Repeated connection and disconnection does not leak native handles or require routine app restart.
+AC-08
+Camera operations do not freeze the UI; preview queues remain bounded during long sessions.
+AC-09
+A test suite verifies state transitions, error mapping, and photo-session behavior using mock adapters.
+AC-10
+The Windows, macOS, and Linux targets are built and tested independently before being described as supported.
+
+
+PHOTO BOOTH | BRD v1.0
+Canon EOS 80D + USB Webcam  Page 6
+14. Risks and Mitigations
+ Risk
+Impact
+Mitigation
+SDK/versio
+n/model
+mismatch
+Canon features may fail on a specific setup.
+Check official
+compatibility
+notes; pin a
+tested SDK; run
+a
+physical-camera
+spike early.
+Native
+interop
+complexity
+Crashes, memory issues, or callback/threading faults.
+Use a small C
+ABI/plugin
+boundary,
+explicit
+ownership,
+serialized
+operations, and
+native tests.
+OS
+differences
+A backend works on one desktop OS but not another.
+Use per-OS
+adapters and
+CI/build checks;
+declare support
+only after
+physical tests.
+Camera
+disconnect
+mid-capture
+Lost session or incomplete photo.
+Handle device
+removal,
+timeouts,
+cleanup, and
+safe retry states.
+Preview
+latency /
+memory
+growth
+Lagging interface or memory use increases over time.
+Use bounded
+frame buffers
+and drop stale
+frames.
+SDK redistri
+bution limits
+Cannot ship required libraries in public package.
+Review license
+terms and
+provide
+documented
+SDK setup
+where
+redistribution is
+not allowed.
+Hardware
+unavailable
+during devel
+opment
+Cannot verify real capture.
+Build UI and
+workflow with
+mocks, but
+reserve
+acceptance
+sign-off for
+physical
+hardware.
+
+
+PHOTO BOOTH | BRD v1.0
+Canon EOS 80D + USB Webcam  Page 7
+15. Delivery Plan
+ Phase
+Deliverables
+Exit gate
+P0 ù
+Foundation
+Flutter desktop shell, camera contract, mock webcam/Canon adapters, state model, tests.
+Runnable UI;
+mock workflow
+passes.
+P1 ù
+Webcam
+backend
+Real device discovery, preview, capture, save, disconnect recovery on first OS.
+Physical webcam
+acceptance
+criteria pass.
+P2 ù
+Canon EOS
+80D
+backend
+Official SDK integration, device enumeration, session management, remote capture, image transfer.
+Physical EOS
+80D capture and
+cleanup tests
+pass.
+P3 ù
+Shared
+booth
+workflow
+Countdown, multiple shots, review/retake, local gallery, basic templates/photo strip.
+End-to-end booth
+session passes.
+P4 ù
+Production
+hardening
+Installer, diagnostics, retention settings, printing/export, OS-specific tests.
+Release
+checklist passes
+on each
+supported OS.
+16. Success Metrics
+  Successful capture rate in a controlled acceptance test for each supported camera path.
+  Median time from capture command to saved image, measured separately for webcam and EOS 80D.
+  Percentage of connect/disconnect cycles completed without restarting the application.
+  Number of unhandled native errors or unreleased camera sessions during soak tests.
+  Time required for an operator to complete a standard multi-photo session.
+ Numeric targets should be set after baseline measurements on the target computer and camera. Do not invent universal latency or
+reliability numbers before the hardware path is implemented.
+17. Open Decisions
+  First production OS: Windows, macOS, or Linux. Recommended: prove the hardware paths on Windows first, then port.
+  Should Canon capture save JPEG only, RAW where supported, or both?
+  Should the app automatically save every shot or require guest/operator approval?
+  Which printer model and print layout are required for the first commercial release?
+  Which photo retention and privacy controls are required for events?
+ 
+18. References
+  Canon EOS 80D Support / SDK compatibility information: https://www.usa.canon.com/support/p/eos-80d
+  Canon official SDK resources: https://www.usa.canon.com/support/sdk
+  Canon Developer Community: https://developercommunity.usa.canon.com/
+  Canon Camera API Package overview (EDSDK and CCAPI): https://asia.canon/en/campaign/developerresources/cap
+ Reference note: Canon's public support pages describe SDK access and general functionality. Before implementation, consult the
+compatibility list and release notes for the exact SDK package and validate the EOS 80D on the target operating system.
+
